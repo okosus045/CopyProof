@@ -1,0 +1,12 @@
+[build-system]
+requires=["setuptools>=61"]
+build-backend="setuptools.build_meta"
+[project]
+name="copyproof-local"
+version="0.1.0"
+description="Portable local transfer verification"
+requires-python=">=3.10"
+dependencies=[]
+license={text="MIT"}
+[project.scripts]
+copyproof="copyproof.__main__:main"
