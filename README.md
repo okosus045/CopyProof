@@ -63,3 +63,5 @@ python -m unittest discover -s tests -v
 Tests use synthetic directories and verify the actual CLI and manifest import/export. Current initial version was tested in Linux; visual GUI/Windows filesystem tests require separate verification.
 
 MIT license.
+
+Use a trusted, stable destination directory. Failed exports attempt cleanup only when the newly created file identity still matches; uncertain files may remain and are not removed. Cleanup is not atomic against concurrent filesystem mutations.
