@@ -1,67 +1,25 @@
-# CopyProof
-
-**Preview 0.1.0** — [Download the complete source tree (ZIP)](CopyProof-0.1.0-source.zip). Extract the archive before running the instructions below. The package includes tests and all nested files.
-
-
-**Did every file arrive intact?** A free, local verification tool for important folder transfers, USB copies, external disks and backups. Compare two folders directly or create a portable SHA-256 manifest on the original machine and verify a later copy elsewhere.
+# CopyProof 0.2.0
+Native Rust migration: read-only local folder comparison and portable SHA-256 manifests. No Python runtime. Native egui window optional.
 
 [Русский README](README.ru.md)
 
-## Start
+    cargo build --release --features gui
+    cargo run --features gui -- gui
+    cargo run -- compare ./original ./copied --output results.report.json
+    cargo run -- manifest ./original ./original.manifest.json
+    cargo run -- verify ./original.manifest.json ./copied --json
+    cargo test --all-features --locked
 
-Python 3.10+ and its standard library; optional Tk for the native desktop interface.
+Run copyproof.exe gui after a Windows release build. In the GUI choose compare, create manifest, or verify manifest, enter explicit local paths, start worker scan, cancel if necessary, review differences and save a new JSON path. Keep outputs outside scanned folders. Reports/manifests never overwrite existing files.
 
-```bash
-python -m copyproof.gui
-```
+Direct comparison requires distinct non-overlapping real folders. Manifest mode records relative path, type, status, size and SHA-256; verify compares it against a fresh destination inventory. Missing, extra, shorter/longer, same-size hash mismatch, file/directory mismatch, links, unreadable/changed files and path collisions produce findings. Incomplete inventories cannot prove absence or full matching. Empty folders count. Manifest schema 1 remains compatible with original Python-generated manifests; malformed or duplicate entries, unsafe paths and missing parents are rejected. Untrusted issue messages are replaced with fixed descriptions.
 
-On Windows use `py -m copyproof.gui` or double-click `CopyProof.pyw` if Python owns the .pyw association. The native window has three modes, folder/manifest pickers, progress and cancellation, differences table and local JSON export. No standalone EXE is included.
+Limits: 100,000 entries, depth 64, manifest/report JSON 128 MiB. Streaming 1 MiB hashes, no arbitrary manifest path opened. Links/reparse points and Windows UNC paths refused; ordinary ancestors checked, identity and metadata compared before/after. This is not a hardened concurrent filesystem sandbox; keep folders stable. Relative names can be sensitive; report excludes absolute root and file contents. No network, execution, copying, repair, deletion or input mutation. Hash comparison does not authenticate manifests, prove device health, or verify ACLs, timestamps, ADS, sparse allocation, extended attributes or future changes. New export failures use best-effort cleanup only for verified owned file identity; uncertain files remain.
 
-### Direct comparison
+CLI: 0 complete/match, 2 differences/incomplete, 1 input/error. No performance or Windows GUI execution claim without measurement.
 
-```bash
-python -m copyproof compare ./original ./copied
-python -m copyproof compare ./original ./copied --output results.report.json
-```
+MIT.
 
-### Portable verification (separate machines)
+**Native 0.2.0 migration**: the prior Python 0.1.0 implementation remains available for rollback. The new build does not use Python at runtime. Windows runtime and visual GUI testing remain unverified.
 
-Before transfer:
-
-```bash
-python -m copyproof manifest ./original ./original.manifest.json
-```
-
-Keep the manifest outside the scanned folders and copy it separately. On the destination computer:
-
-```bash
-python -m copyproof verify ./original.manifest.json ./copied
-```
-
-Only relative paths, types, sizes, hashes, timestamps and inventory statuses are stored. No absolute root path or file contents are exported. Review relative filenames before sharing a manifest. A manifest is a trusted-input record, not a cryptographic signature: keep it in a trusted location or verify its authenticity separately.
-
-Exit codes: 0 = full match / complete manifest; 2 = differences or incomplete verification; 1 = invalid input or failure. Reports and manifests create new files only; existing files are never overwritten.
-
-## Findings
-
-- Missing or extra files and directories (including empty folders).
-- Truncated/shorter destination files, longer files, same-size SHA-256 mismatches.
-- File/directory type mismatch, unreadable/changed-during-scan files.
-- Skipped symbolic links, Windows reparse points, special files, and case/Unicode/Windows portable-name conflicts.
-- Unknown state when an inventory is incomplete instead of claiming files definitively missing.
-
-Verification reads in 1 MiB chunks. It does not copy, repair, delete, rename, extract or open files in applications; there is no network, telemetry or background service. Source and destination folders must be separate, non-overlapping real paths. No symlink/reparse traversal is intended. Choose a stable, trusted folder; this tool is read-only, not an adversarial filesystem sandbox and cannot prevent all concurrent modifications. A completed matching report describes observed file bytes and directory structure, not ACLs, timestamps, alternate data streams, sparse allocation, extended attributes, device health or future changes. Keep the source unchanged until verification is complete. A shorter file is a size observation, not proof of how truncation occurred.
-
-Inventory limits: 100,000 entries, maximum depth 64, safe relative names and exported JSON up to 128 MiB. Long/unsupported names and unavailable data are reported; skipped data cannot produce a full match. Full hashing can take a while for large copies.
-
-## Tests
-
-```bash
-python -m unittest discover -s tests -v
-```
-
-Tests use synthetic directories and verify the actual CLI and manifest import/export. Current initial version was tested in Linux; visual GUI/Windows filesystem tests require separate verification.
-
-MIT license.
-
-Use a trusted, stable destination directory. Failed exports attempt cleanup only when the newly created file identity still matches; uncertain files may remain and are not removed. Cleanup is not atomic against concurrent filesystem mutations.
+[Native 0.2.0 source archive](CopyProof-0.2.0-native-source.zip)
