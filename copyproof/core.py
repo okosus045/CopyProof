@@ -206,15 +206,37 @@ def load_manifest(path:Path)->dict[str,Any]:
     if len(data)>MAX_JSON:raise ValueError("Manifest exceeds size limit")
     return validate_manifest(json.loads(data))
 
+def _remove_owned_output(path:Path,owned_fd:int|None)->bool:
+    """Best-effort cleanup; never unlink an output of uncertain identity."""
+    if owned_fd is None:return False
+    try:
+        existing=path.lstat();owned=os.fstat(owned_fd)
+        if (not existing.st_ino or not owned.st_ino
+            or (existing.st_dev,existing.st_ino)!=(owned.st_dev,owned.st_ino)
+            or not stat.S_ISREG(existing.st_mode) or reparse(existing)):
+            return False
+        path.unlink()
+        return True
+    except FileNotFoundError:return True
+    except OSError:return False
+
 def save_new(data:dict[str,Any],path:Path):
     content=json.dumps(data,ensure_ascii=False,indent=2,allow_nan=False)+"\n"
     if len(content.encode("utf-8"))>MAX_JSON:raise ValueError("Export exceeds size limit")
     fd=os.open(path,os.O_WRONLY|os.O_CREAT|os.O_EXCL,0o600)
+    owned_fd=None
     try:
-        with os.fdopen(fd,"w",encoding="utf-8",newline="\n") as out:out.write(content)
-    except BaseException:
-        path.unlink(missing_ok=True)
+        owned_fd=os.dup(fd)
+        out=os.fdopen(fd,"w",encoding="utf-8",newline="\n")
+        fd=None
+        with out:out.write(content)
+    except BaseException as exc:
+        if not _remove_owned_output(path,owned_fd):
+            raise OSError("Export failed; output identity/cleanup could not be verified. No uncertain file was removed.") from exc
         raise
+    finally:
+        if fd is not None:os.close(fd)
+        if owned_fd is not None:os.close(owned_fd)
 
 def compare(source:dict[str,Any],dest:dict[str,Any])->dict[str,Any]:
     # Validate externally provided manifests rather than trusting their contents.
