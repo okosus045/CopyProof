@@ -61,6 +61,24 @@ class CopyProofTests(unittest.TestCase):
         p=self.root/"existing.json";p.write_text("unchanged")
         with self.assertRaises(FileExistsError):save_new(inventory(self.a),p)
         self.assertEqual(p.read_text(),"unchanged")
+    def test_cleanup_does_not_remove_replaced_destination(self):
+        from unittest import mock
+        path=self.root/"race.json";real_fdopen=os.fdopen;replaced=[]
+        class FailingWriter:
+            def __init__(self,fd,*args,**kwargs):self.file=real_fdopen(fd,*args,**kwargs)
+            def __enter__(self):return self
+            def __exit__(self,*args):self.file.close()
+            def write(self,text):
+                path.unlink();path.write_bytes(b"FOREIGN-SYNTHETIC");replaced.append(True)
+                raise OSError("synthetic write failure")
+        with mock.patch('copyproof.core.os.fdopen',side_effect=FailingWriter):
+            with self.assertRaises(OSError):save_new(inventory(self.a),path)
+        if not replaced:self.skipTest("Host prevents replacement of open output handle")
+        self.assertEqual(path.read_bytes(),b"FOREIGN-SYNTHETIC")
+    def test_unproven_output_identity_is_not_removed(self):
+        from copyproof.core import _remove_owned_output
+        path=self.root/"foreign.json";path.write_bytes(b"FOREIGN")
+        self.assertFalse(_remove_owned_output(path,None));self.assertEqual(path.read_bytes(),b"FOREIGN")
     def test_traversal_manifest(self):
         m=inventory(self.a);m["entries"]=[{"path":"../outside","kind":"file","status":"ok","size":1,"sha256":"0"*64}]
         with self.assertRaises(ValueError):validate_manifest(m)
